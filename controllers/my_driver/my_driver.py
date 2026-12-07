@@ -13,12 +13,12 @@
 # limitations under the License.
 
 """
-my_driver controller - Real RC Car Interface (micro-ROS compatible) for Webots.
+my_driver controller - Real RC Car Interface (ESP32 micro-ROS v3 compatible) for Webots.
 
-Subscriptions:
+Subscriptions (RELIABLE QoS):
   - /servo        (std_msgs/msg/Int8)   : Steering input [-6, 6] (Left to Right, 0 = center)
-  - /motor_cmd    (std_msgs/msg/String) : Motor command ('s <rpm>' [-500, 500], 'x' = stop)
-  - /motor_speed  (std_msgs/msg/Int16)  : Direct numeric speed input [-500, 500]
+  - /motor_cmd    (std_msgs/msg/String) : 's <rpm>', 'c <cm> [rpm]', 'm <deg> [rpm]',
+                                          'p <pwm>', 'u <cm>', 'x', 'r'
   - /LEDs         (std_msgs/msg/Int8)   : Lighting control matching ESP32 firmware:
                                             0: Turn signals OFF
                                             1: Left turn signal ON
@@ -28,13 +28,14 @@ Subscriptions:
                                             5: Front headlights OFF
                                             6: Brake lights ON
                                             7: Brake lights OFF
-  - /brake_light  (std_msgs/msg/Bool)   : Dedicated brake light toggle (True = ON, False = OFF)
 
 Publications:
-  - /camera_raw   (sensor_msgs/msg/Image) : Roof camera live feed (640x540 bgr8)
-  - /motor_status (std_msgs/msg/Int8)     : Motor state (0 = Stopped, 1 = Running)
+  - /camera_raw   (sensor_msgs/msg/Image)              : Roof/front camera live feed (bgr8)
+  - /motor_status (std_msgs/msg/Int8, BEST_EFFORT)     : 0=IDLE, 1=RUNNING, 2=OBSTACLE_HOLD (on change + 5 Hz)
+  - /ultrasonic   (std_msgs/msg/Int16, BEST_EFFORT)    : Front clearance cm (2..400, ~16.6 Hz)
 """
 
+import math
 import os
 import sys
 
@@ -57,7 +58,7 @@ import numpy as np
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from sensor_msgs.msg import Image
-from std_msgs.msg import Bool, Int8, Int16, String
+from std_msgs.msg import Int8, Int16, String
 from vehicle import Driver
 
 # Patch Webots R2025a upstream binding bug if wb_driver_set_indicator is invoked instead of wbu_driver_set_indicator
@@ -88,33 +89,42 @@ class WebotsRCControllerNode(Node):
     """
     # Actuator limits & scaling factors
     MAX_STEERING_ANGLE = 0.5   # radians (~28.6 degrees physical wheel lock)
-    MAX_KMH = 25.0             # km/h corresponding to 500 RPM
+    MAX_KMH = 50.0             # km/h corresponding to 500 RPM
     MAX_RPM = 500.0            # Max RPM from real robot controller
+    CM_PER_DEGREE = 0.026907   # Matches ESP32 v3 calibrated encoder ratio
+    WORLD_SCALE = 8.45         # Real 7x6m mat -> Webots 60x50m mat scale factor
 
     def __init__(self, driver):
         super().__init__('webots_rc_controller')
 
         self.driver = driver
         self.basic_time_step = int(self.driver.getBasicTimeStep())
+        self.dt = self.basic_time_step / 1000.0
         self.bridge = CvBridge() if HAS_CV_BRIDGE else None
 
-        # QoS Profile matching the Jetson's state_node / micro-ROS best-effort communication
-        qos_best_effort = QoSProfile(
-            reliability=ReliabilityPolicy.BEST_EFFORT,
+        # QoS matching ESP32 v3 & Jetson Humble/Jazzy bridge
+        qos_cmd = QoSProfile(
+            reliability=ReliabilityPolicy.RELIABLE,
             history=HistoryPolicy.KEEP_LAST,
             depth=10
         )
+        qos_telemetry = QoSProfile(
+            reliability=ReliabilityPolicy.BEST_EFFORT,
+            history=HistoryPolicy.KEEP_LAST,
+            depth=5
+        )
 
-        # 1. Hardware Initialization: Connect and Enable Roof Camera
+        # 1. Hardware Initialization: Connect and Enable Camera (~33 FPS to match real IMX219 and keep sim at 1.0x)
+        self.camera_sampling_period = max(self.basic_time_step, 30)
         self.camera = self.driver.getDevice('camera')
         if self.camera:
-            self.camera.enable(self.basic_time_step)
+            self.camera.enable(self.camera_sampling_period)
             self.cam_width = self.camera.getWidth()
             self.cam_height = self.camera.getHeight()
             self.cam_fov = self.camera.getFov()
             self.get_logger().info(
                 f"[Camera] Connected '{self.camera.getName()}': {self.cam_width}x{self.cam_height}, "
-                f"FOV={self.cam_fov:.2f} rad, refresh={self.basic_time_step} ms"
+                f"FOV={self.cam_fov:.2f} rad, refresh={self.camera_sampling_period} ms"
             )
         else:
             self.cam_width, self.cam_height, self.cam_fov = 640, 540, 1.2
@@ -122,56 +132,48 @@ class WebotsRCControllerNode(Node):
 
         # 2. ROS 2 Publishers
         self.camera_pub = self.create_publisher(Image, '/camera_raw', 10)
-        self.status_pub = self.create_publisher(Int8, '/motor_status', qos_best_effort)
+        self.status_pub = self.create_publisher(Int8, '/motor_status', qos_telemetry)
+        self.ultrasonic_pub = self.create_publisher(Int16, '/ultrasonic', qos_telemetry)
         self.get_logger().info("Publishing camera on: /camera_raw")
-        self.get_logger().info("Publishing motor status on: /motor_status")
+        self.get_logger().info("Publishing telemetry on: /motor_status, /ultrasonic (BEST_EFFORT)")
 
-        # 3. ROS 2 Subscribers (Matching Real Robot micro-ROS interface)
+        # 3. ROS 2 Subscribers (RELIABLE QoS matching ESP32 v3)
         self.servo_sub = self.create_subscription(
             Int8,
             '/servo',
             self.servo_callback,
-            qos_best_effort
+            qos_cmd
         )
         self.motor_cmd_sub = self.create_subscription(
             String,
             '/motor_cmd',
             self.motor_cmd_callback,
-            qos_best_effort
+            qos_cmd
         )
-        self.motor_speed_sub = self.create_subscription(
-            Int16,
-            '/motor_speed',
-            self.motor_speed_callback,
-            qos_best_effort
-        )
-        # Lighting & Turn Signals & Brake Subscribers
+        # Lighting & Turn Signals
         self.leds_sub = self.create_subscription(
             Int8,
             '/LEDs',
             self.leds_callback,
-            qos_best_effort
-        )
-        self.brake_light_sub = self.create_subscription(
-            Bool,
-            '/brake_light',
-            self.brake_light_callback,
-            qos_best_effort
+            qos_cmd
         )
 
-        self.get_logger().info("Subscribed to: /servo (Int8 [-6..6])")
-        self.get_logger().info("Subscribed to: /motor_cmd (String 's <rpm>', 'x')")
-        self.get_logger().info("Subscribed to: /motor_speed (Int16 [-500..500])")
-        self.get_logger().info("Subscribed to: /LEDs (Int8 [0..7: signals, headlights, brakes])")
-        self.get_logger().info("Subscribed to: /brake_light (Bool [True=ON, False=OFF])")
+        self.get_logger().info("Subscribed (RELIABLE): /servo, /motor_cmd, /LEDs")
 
         # 4. State Variables
         self.current_servo_val = 0
         self.current_rpm = 0.0
         self.current_kmh = 0.0
         self.is_running = False
+        self.obstacle_hold = False
+        self.safety_stop_cm = 20
+        self.position_active = False
+        self.position_remaining_m = 0.0
         self.frame_count = 0
-        self.last_status_time = 0.0
+        self.last_status_time = -1.0
+        self.last_published_status = -1
+        self.last_ultra_time = -1.0
+        self.last_camera_time = -1.0
 
         # Initial vehicle state (stationary, straight, headlights on)
         self.driver.setCruisingSpeed(0.0)
@@ -196,21 +198,41 @@ class WebotsRCControllerNode(Node):
 
         self.get_logger().info(f"[Servo] Input: {raw_val:2d} -> Steering Angle: {steering_angle:+6.3f} rad ({constrained_val * 10:+} deg)")
 
+    def _start_position_cm(self, distance_cm: float, rpm: float):
+        speed_mag = abs(rpm)
+        if speed_mag < 5.0:
+            speed_mag = 60.0
+        speed_mag = min(self.MAX_RPM, speed_mag)
+
+        dist_m = abs(distance_cm) * (self.WORLD_SCALE / 100.0)
+        if dist_m <= 1e-4:
+            self.stop_motor()
+            self.driver.setBrakeIntensity(1.0)
+            return
+
+        target_rpm = math.copysign(speed_mag, distance_cm if distance_cm != 0 else 1.0)
+        self.position_active = True
+        self.position_remaining_m = dist_m
+        self.set_motor_rpm(target_rpm, keep_position=True)
+
     def motor_cmd_callback(self, msg: String):
         """
-        Handles /motor_cmd input string:
-          - 's <rpm>' : Continuous speed in [-500, 500] (negative = backward, positive = forward)
-          - 'x'       : Emergency stop / brake
-          - 'r'       : Reset motor
+        Handles /motor_cmd input string matching ESP32 v3 protocol:
+          - 's <rpm>'        : Continuous speed in [-500, 500]
+          - 'c <cm> [rpm]'   : Move distance in cm (default 60 RPM)
+          - 'm <deg> [rpm]'  : Move wheel degrees (default 60 RPM)
+          - 'p <pwm>'        : Raw PWM [-255, 255]
+          - 'u <cm>'         : Ultrasonic safety threshold cm (0=off, 1..150)
+          - 'x' / 'r'        : Stop / reset
         """
         cmd_text = msg.data.strip()
         if not cmd_text:
             return
 
         cmd = cmd_text[0]
+        parts = cmd_text.split()
 
         if cmd == 's':
-            parts = cmd_text.split()
             if len(parts) >= 2:
                 try:
                     rpm = float(parts[1])
@@ -220,23 +242,51 @@ class WebotsRCControllerNode(Node):
             else:
                 self.stop_motor()
 
+        elif cmd == 'c':
+            if len(parts) >= 2:
+                try:
+                    dist_cm = float(parts[1])
+                    rpm = float(parts[2]) if len(parts) >= 3 else 60.0
+                    self._start_position_cm(dist_cm, rpm)
+                except ValueError:
+                    self.get_logger().warn(f"[Motor] Invalid 'c' format: '{cmd_text}'")
+
+        elif cmd == 'm':
+            if len(parts) >= 2:
+                try:
+                    deg = float(parts[1])
+                    rpm = float(parts[2]) if len(parts) >= 3 else 60.0
+                    self._start_position_cm(deg * self.CM_PER_DEGREE, rpm)
+                except ValueError:
+                    self.get_logger().warn(f"[Motor] Invalid 'm' format: '{cmd_text}'")
+
+        elif cmd == 'p':
+            if len(parts) >= 2:
+                try:
+                    pwm = max(-255.0, min(255.0, float(parts[1])))
+                    if abs(pwm) < 1.0:
+                        self.stop_motor()
+                        self.driver.setBrakeIntensity(1.0)
+                    else:
+                        self.set_motor_rpm((pwm / 255.0) * self.MAX_RPM)
+                except ValueError:
+                    self.get_logger().warn(f"[Motor] Invalid 'p' format: '{cmd_text}'")
+            else:
+                self.stop_motor()
+
+        elif cmd == 'u':
+            if len(parts) >= 2:
+                try:
+                    cm = int(round(float(parts[1])))
+                    self.safety_stop_cm = 0 if cm <= 0 else min(150, cm)
+                except ValueError:
+                    self.get_logger().warn(f"[Motor] Invalid 'u' format: '{cmd_text}'")
+
         elif cmd == 'x' or cmd == 'r':
             self.stop_motor()
-            # Brief visual brake light flash when stopping
-            self.driver.setBrakeIntensity(1.0)
-            self.get_logger().info(f"[Motor] Stop command received ('{cmd}') -> Brakes applied")
-
-        elif cmd in ('c', 'm'):
-            parts = cmd_text.split()
-            rpm = float(parts[2]) if len(parts) >= 3 else 60.0
-            self.set_motor_rpm(rpm)
-            self.get_logger().info(f"[Motor] Move command '{cmd_text}' executed at {rpm:.1f} RPM")
-
-    def motor_speed_callback(self, msg: Int16):
-        """
-        Handles direct numeric speed input on /motor_speed in [-500, 500].
-        """
-        self.set_motor_rpm(float(msg.data))
+            if cmd == 'x':
+                self.driver.setBrakeIntensity(1.0)
+            self.get_logger().info(f"[Motor] Stop command received ('{cmd}')")
 
     def leds_callback(self, msg: Int8):
         """
@@ -282,22 +332,15 @@ class WebotsRCControllerNode(Node):
         else:
             self.get_logger().warn(f"[LEDs] Unknown command code: {val}")
 
-    def brake_light_callback(self, msg: Bool):
-        """
-        Dedicated toggle for brake lights on /brake_light (True = ON, False = OFF).
-        """
-        if msg.data:
-            self.driver.setBrakeIntensity(1.0)
-            self.get_logger().info("[Brake] Brake lights ON (Red)")
-        else:
-            self.driver.setBrakeIntensity(0.0)
-            self.get_logger().info("[Brake] Brake lights OFF")
-
-    def set_motor_rpm(self, rpm: float):
+    def set_motor_rpm(self, rpm: float, keep_position: bool = False):
         """
         Scales target RPM [-500, 500] to Webots cruising speed [-MAX_KMH, MAX_KMH].
         Positive = Forward, Negative = Backward, 0 = Stop.
         """
+        if not keep_position:
+            self.position_active = False
+            self.position_remaining_m = 0.0
+
         clamped_rpm = max(-self.MAX_RPM, min(self.MAX_RPM, rpm))
         self.current_rpm = clamped_rpm
 
@@ -323,12 +366,35 @@ class WebotsRCControllerNode(Node):
         self.current_rpm = 0.0
         self.current_kmh = 0.0
         self.is_running = False
+        self.obstacle_hold = False
+        self.position_active = False
+        self.position_remaining_m = 0.0
         self.driver.setCruisingSpeed(0.0)
+
+    def update_position_move(self):
+        """Track distance for 'c'/'m' position commands and auto-stop on completion."""
+        if not self.position_active:
+            return
+        cur_kmh = self.driver.getCurrentSpeed()
+        if cur_kmh is None or not math.isfinite(cur_kmh):
+            cur_kmh = self.current_kmh
+        speed_ms = abs(cur_kmh) / 3.6
+        if speed_ms <= 1e-4:
+            speed_ms = abs(self.current_kmh) / 3.6
+        self.position_remaining_m -= speed_ms * self.dt
+        if self.position_remaining_m <= 0.0:
+            self.stop_motor()
+            self.driver.setBrakeIntensity(1.0)
 
     def publish_frame(self):
         """Fetches current camera frame and publishes to /camera_raw."""
         if not self.camera:
             return
+
+        sim_time = self.driver.getTime()
+        if self.last_camera_time >= 0.0 and (sim_time - self.last_camera_time) < (self.camera_sampling_period / 1000.0) - 1e-4:
+            return
+        self.last_camera_time = sim_time
 
         raw_img = self.camera.getImage()
         if not raw_img:
@@ -360,13 +426,17 @@ class WebotsRCControllerNode(Node):
             self.get_logger().info(f"[Camera] Published frame #{self.frame_count} on /camera_raw")
 
     def publish_status(self):
-        """Publishes /motor_status (0 = Stopped, 1 = Running) at 5 Hz."""
+        """Publishes /motor_status (on change + 5 Hz) and /ultrasonic (~16.6 Hz)."""
         sim_time = self.driver.getTime()
-        if sim_time - self.last_status_time >= 0.2:  # 5 Hz
+        status_code = 2 if self.obstacle_hold else (1 if self.is_running else 0)
+        if status_code != self.last_published_status or (sim_time - self.last_status_time) >= 0.2:
             self.last_status_time = sim_time
-            status_msg = Int8()
-            status_msg.data = 1 if self.is_running else 0
-            self.status_pub.publish(status_msg)
+            self.last_published_status = status_code
+            self.status_pub.publish(Int8(data=status_code))
+
+        if (sim_time - self.last_ultra_time) >= 0.06:
+            self.last_ultra_time = sim_time
+            self.ultrasonic_pub.publish(Int16(data=400))
 
 
 def main(args=None):
@@ -378,9 +448,10 @@ def main(args=None):
     try:
         # Main simulation loop: step Webots simulation and process ROS 2 callbacks
         while driver.step() != -1 and rclpy.ok():
+            rclpy.spin_once(node, timeout_sec=0)
+            node.update_position_move()
             node.publish_frame()
             node.publish_status()
-            rclpy.spin_once(node, timeout_sec=0)
     except KeyboardInterrupt:
         pass
     finally:

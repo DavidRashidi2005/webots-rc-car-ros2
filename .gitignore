@@ -23,6 +23,7 @@ Thumbs.db
 *~
 *.swp
 
-# Webots backups & auto-generated world thumbnails
+# Webots backups & auto-generated world thumbnails/project state
 *.bak
 worlds/.*.jpg
+worlds/.*.wbproj

@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>RC Web Controller</title>
+  <style>
+    /*
+      Design rationale (R-31):
+      - Dark slate palette (#0f172a / #1e293b) reduces glare when holding a phone next to a track or monitor.
+      - Two-color semantic status: sky blue (--accent) for active steering/focus, emerald (--green) for forward throttle, amber (--amber) for reverse/indicators, red (--red) reserved strictly for STOP/offline alert.
+      - Solid accent slider thumbs (no decorative gradient) give high-contrast visibility against the dark track.
+      - Subtle elevation shadow on thumbs only separates the draggable handle from the flat track layer.
+    */
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-border: #334155;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      touch-action: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100vw;
+      padding: 10px;
+      gap: 10px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      flex-shrink: 0;
+    }
+
+    .badges, .actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .app-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: var(--text);
+      padding-right: 4px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #0f172a;
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--red);
+    }
+    .dot.ok { background: var(--green); }
+
+    button {
+      border: 1px solid var(--panel-border);
+      background: #0f172a;
+      color: var(--text);
+      border-radius: 8px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:hover {
+      border-color: #64748b;
+    }
+
+    button.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+
+    button.amber.active {
+      background: var(--amber);
+      color: #0f172a;
+      border-color: var(--amber);
+    }
+
+    button:focus-visible,
+    [role="slider"]:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .error-banner {
+      background: #7f1d1d;
+      color: #fef2f2;
+      border: 1px solid #f87171;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .main {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr minmax(140px, 210px) 1fr;
+      gap: 10px;
+      transition: opacity 0.15s ease;
+    }
+
+    .main.offline {
+      opacity: 0.55;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 0;
+    }
+
+    .card-title {
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .readout {
+      font-size: 28px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+    }
+
+    /* Vertical Throttle Slider */
+    .v-slider-wrap {
+      position: relative;
+      width: 96px;
+      flex: 1;
+      min-height: 180px;
+      margin: 10px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+      border-radius: 12px;
+    }
+
+    .v-track {
+      position: relative;
+      width: 28px;
+      height: 100%;
+      background: #0f172a;
+      border: 2px solid var(--panel-border);
+      border-radius: 999px;
+    }
+
+    .v-center-line {
+      position: absolute;
+      left: -12px;
+      right: -12px;
+      top: 50%;
+      height: 2px;
+      background: #64748b;
+      transform: translateY(-50%);
+    }
+
+    .v-fill {
+      position: absolute;
+      left: 2px;
+      right: 2px;
+      background: var(--green);
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    .thumb {
+      position: absolute;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid #f8fafc;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+    }
+
+    /* Center Status + STOP */
+    .center-card {
+      justify-content: center;
+      gap: 16px;
+      text-align: center;
+    }
+
+    .status-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .status-val {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .stop-btn {
+      width: 100%;
+      flex: 1;
+      max-height: 180px;
+      min-height: 76px;
+      padding: 16px;
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      background: var(--red);
+      border-color: #fca5a5;
+      color: #fff;
+      border-radius: 16px;
+    }
+    .stop-btn:active {
+      transform: scale(0.98);
+      background: #dc2626;
+    }
+
+    /* Horizontal Steering Slider */
+    .h-slider-wrap {
+      position: relative;
+      width: 100%;
+      height: 96px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+      border-radius: 12px;
+    }
+
+    .h-track {
+      position: relative;
+      width: 100%;
+      height: 28px;
+      background: #0f172a;
+      border: 2px solid var(--panel-border);
+      border-radius: 999px;
+    }
+
+    .h-center-line {
+      position: absolute;
+      top: -12px;
+      bottom: -12px;
+      left: 50%;
+      width: 2px;
+      background: #64748b;
+      transform: translateX(-50%);
+    }
+
+    .h-fill {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      background: var(--accent);
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    .ticks {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 4px;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* Portrait mobile layout: STOP on top, Speed + Steering side-by-side below */
+    @media (max-width: 720px) and (orientation: portrait) {
+      .main {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto 1fr;
+      }
+      .center-card {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        flex-direction: row;
+        padding: 10px;
+      }
+      .status-box {
+        width: auto;
+        min-width: 115px;
+        padding: 8px 10px;
+      }
+      .stop-btn {
+        min-height: 60px;
+        max-height: 76px;
+        font-size: 20px;
+      }
+      .throttle-card {
+        grid-column: 1;
+        grid-row: 2;
+      }
+      .steer-card {
+        grid-column: 2;
+        grid-row: 2;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="badges">
+        <h1 class="app-title">RC Controller</h1>
+        <span class="badge"><span id="connDot" class="dot" aria-hidden="true"></span><span id="connText">Connecting</span></span>
+        <span class="badge">RPM: <span id="rpmBadge">0</span></span>
+        <span class="badge">Servo: <span id="servoBadge">0</span></span>
+      </div>
+      <div class="actions">
+        <button id="modeBtn" type="button" class="active" aria-pressed="true" title="Toggle Spring-to-0 vs Cruise Hold">Mode: Spring</button>
+        <button id="ledLeft" type="button" class="amber" aria-label="Left turn signal" aria-pressed="false" title="Left Turn Signal"><span aria-hidden="true">&#9664;</span></button>
+        <button id="ledHazard" type="button" class="amber" aria-label="Hazard flashers" aria-pressed="false" title="Hazard Flashers"><span aria-hidden="true">&#9888;</span></button>
+        <button id="ledRight" type="button" class="amber" aria-label="Right turn signal" aria-pressed="false" title="Right Turn Signal"><span aria-hidden="true">&#9654;</span></button>
+        <button id="ledHead" type="button" class="active" aria-label="Front headlights" aria-pressed="true" title="Headlights"><span aria-hidden="true">Lights</span></button>
+      </div>
+    </header>
+
+    <div id="errorBanner" class="error-banner" role="alert" hidden>
+      Connection lost. Reconnecting to controller server...
+    </div>
+
+    <main id="mainGrid" class="main">
+      <!-- Left: Vertical Speed Slider -->
+      <section class="card throttle-card" aria-label="Motor speed control">
+        <div class="card-title">Speed (/motor_cmd)</div>
+        <div id="rpmReadout" class="readout">0</div>
+        <div id="vWrap" class="v-slider-wrap" role="slider" tabindex="0" aria-label="Motor speed RPM" aria-valuemin="-500" aria-valuemax="500" aria-valuenow="0">
+          <div id="vTrack" class="v-track">
+            <div class="v-center-line"></div>
+            <div id="vFill" class="v-fill"></div>
+          </div>
+          <div id="vThumb" class="thumb" style="left: 50%; top: 50%;"></div>
+        </div>
+        <div class="hint">+500 Fwd / -500 Rev</div>
+      </section>
+
+      <!-- Center: Motor Status + STOP -->
+      <section class="card center-card" aria-label="Emergency stop and motor state">
+        <div class="status-box">
+          <span>Motor State</span>
+          <span id="motorStateVal" class="status-val">Stopped</span>
+        </div>
+        <button id="stopBtn" type="button" class="stop-btn">STOP</button>
+      </section>
+
+      <!-- Right: Horizontal Steering Slider -->
+      <section class="card steer-card" aria-label="Steering control">
+        <div class="card-title">Steering (/servo)</div>
+        <div id="servoReadout" class="readout">0</div>
+        <div style="width: 100%; display: flex; flex-direction: column; gap: 6px;">
+          <div id="hWrap" class="h-slider-wrap" role="slider" tabindex="0" aria-label="Steering angle step" aria-valuemin="-6" aria-valuemax="6" aria-valuenow="0">
+            <div id="hTrack" class="h-track">
+              <div class="h-center-line"></div>
+              <div id="hFill" class="h-fill"></div>
+            </div>
+            <div id="hThumb" class="thumb" style="left: 50%; top: 50%;"></div>
+          </div>
+          <div class="ticks" aria-hidden="true">
+            <span>-6</span><span>-4</span><span>-2</span><span>0</span><span>+2</span><span>+4</span><span>+6</span>
+          </div>
+        </div>
+        <div class="hint">Left (-6) to Right (+6)</div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const RPM_MAX = 500;
+    const SERVO_MAX = 6;
+
+    const state = {
+      rpm: 0,
+      servo: 0,
+      springMode: true,
+      headlightsOn: true,
+      turnSignal: 0,
+      lastSentRpm: 0,
+      lastSentServo: 0,
+      lastSendMs: 0,
+    };
+
+    const connDot = document.getElementById("connDot");
+    const connText = document.getElementById("connText");
+    const errorBanner = document.getElementById("errorBanner");
+    const mainGrid = document.getElementById("mainGrid");
+    const rpmBadge = document.getElementById("rpmBadge");
+    const servoBadge = document.getElementById("servoBadge");
+    const rpmReadout = document.getElementById("rpmReadout");
+    const servoReadout = document.getElementById("servoReadout");
+    const motorStateVal = document.getElementById("motorStateVal");
+
+    const vWrap = document.getElementById("vWrap");
+    const vTrack = document.getElementById("vTrack");
+    const vThumb = document.getElementById("vThumb");
+    const vFill = document.getElementById("vFill");
+
+    const hWrap = document.getElementById("hWrap");
+    const hTrack = document.getElementById("hTrack");
+    const hThumb = document.getElementById("hThumb");
+    const hFill = document.getElementById("hFill");
+
+    const modeBtn = document.getElementById("modeBtn");
+    const stopBtn = document.getElementById("stopBtn");
+
+    const ledLeft = document.getElementById("ledLeft");
+    const ledHazard = document.getElementById("ledHazard");
+    const ledRight = document.getElementById("ledRight");
+    const ledHead = document.getElementById("ledHead");
+
+    function setConnectionState(ok) {
+      connDot.classList.toggle("ok", ok);
+      connText.textContent = ok ? "Connected" : "Offline";
+      errorBanner.hidden = ok;
+      mainGrid.classList.toggle("offline", !ok);
+    }
+
+    function updateThrottleUI(rpm) {
+      rpmReadout.textContent = rpm > 0 ? `+${rpm}` : `${rpm}`;
+      rpmBadge.textContent = rpm;
+      vWrap.setAttribute("aria-valuenow", String(rpm));
+      const norm = rpm / RPM_MAX;
+      const pct = (1 - norm) * 50;
+      vThumb.style.top = `${pct}%`;
+      if (rpm >= 0) {
+        vFill.style.top = `${pct}%`;
+        vFill.style.bottom = "50%";
+        vFill.style.background = "var(--green)";
+      } else {
+        vFill.style.top = "50%";
+        vFill.style.bottom = `${100 - pct}%`;
+        vFill.style.background = "var(--amber)";
+      }
+    }
+
+    function updateSteerUI(servo) {
+      servoReadout.textContent = servo > 0 ? `+${servo}` : `${servo}`;
+      servoBadge.textContent = servo;
+      hWrap.setAttribute("aria-valuenow", String(servo));
+      const norm = servo / SERVO_MAX;
+      const pct = (1 + norm) * 50;
+      hThumb.style.left = `${pct}%`;
+      if (servo >= 0) {
+        hFill.style.left = "50%";
+        hFill.style.right = `${100 - pct}%`;
+      } else {
+        hFill.style.left = `${pct}%`;
+        hFill.style.right = "50%";
+      }
+    }
+
+    function applyStatus(data) {
+      if (typeof data.motor_status === "number") {
+        if (data.motor_status === 2) motorStateVal.textContent = "Obstacle Hold";
+        else if (data.motor_status === 1) motorStateVal.textContent = "Running";
+        else motorStateVal.textContent = "Stopped";
+      }
+    }
+
+    async function sendControl(force = false, stop = false) {
+      const now = performance.now();
+      if (stop) {
+        state.rpm = 0;
+        state.servo = 0;
+        updateThrottleUI(0);
+        updateSteerUI(0);
+      } else if (!force) {
+        const rpmChanged = Math.abs(state.rpm - state.lastSentRpm) >= 10 || (state.rpm === 0 && state.lastSentRpm !== 0);
+        const servoChanged = state.servo !== state.lastSentServo;
+        if (!rpmChanged && !servoChanged) return;
+        if (!servoChanged && (now - state.lastSendMs) < 50) return;
+      }
+
+      state.lastSendMs = now;
+      state.lastSentRpm = state.rpm;
+      state.lastSentServo = state.servo;
+
+      const payload = stop ? { stop: true } : { rpm: state.rpm, servo: state.servo };
+      try {
+        const res = await fetch("/api/control", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          setConnectionState(true);
+          applyStatus(await res.json());
+        } else {
+          setConnectionState(false);
+        }
+      } catch {
+        setConnectionState(false);
+      }
+    }
+
+    async function sendLeds(code) {
+      try {
+        const res = await fetch("/api/leds", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code }),
+        });
+        setConnectionState(res.ok);
+      } catch {
+        setConnectionState(false);
+      }
+    }
+
+    // Multi-touch Pointer Events: Vertical Speed Slider
+    let vPointerId = null;
+    function setThrottleFromClientY(clientY) {
+      const rect = vTrack.getBoundingClientRect();
+      const rel = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+      let rpm = Math.round((1 - 2 * rel) * RPM_MAX);
+      if (Math.abs(rpm) < 18) rpm = 0;
+      state.rpm = rpm;
+      updateThrottleUI(rpm);
+      sendControl(false);
+    }
+
+    vWrap.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      vWrap.focus();
+      vPointerId = e.pointerId;
+      vWrap.setPointerCapture(e.pointerId);
+      setThrottleFromClientY(e.clientY);
+    });
+    vWrap.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== vPointerId) return;
+      setThrottleFromClientY(e.clientY);
+    });
+    function releaseThrottle(e) {
+      if (e.pointerId !== vPointerId) return;
+      vPointerId = null;
+      if (state.springMode) {
+        state.rpm = 0;
+        updateThrottleUI(0);
+      }
+      sendControl(true);
+    }
+    vWrap.addEventListener("pointerup", releaseThrottle);
+    vWrap.addEventListener("pointercancel", releaseThrottle);
+
+    vWrap.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowUp" || e.key === "ArrowRight") {
+        e.preventDefault();
+        state.rpm = Math.min(RPM_MAX, state.rpm + 50);
+      } else if (e.key === "ArrowDown" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        state.rpm = Math.max(-RPM_MAX, state.rpm - 50);
+      } else if (e.key === "Home" || e.key === "0") {
+        e.preventDefault();
+        state.rpm = 0;
+      } else {
+        return;
+      }
+      updateThrottleUI(state.rpm);
+      sendControl(true);
+    });
+
+    // Multi-touch Pointer Events: Horizontal Steering Slider
+    let hPointerId = null;
+    function setSteerFromClientX(clientX) {
+      const rect = hTrack.getBoundingClientRect();
+      const rel = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const servo = Math.round((2 * rel - 1) * SERVO_MAX);
+      state.servo = Math.max(-SERVO_MAX, Math.min(SERVO_MAX, servo));
+      updateSteerUI(state.servo);
+      sendControl(false);
+    }
+
+    hWrap.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      hWrap.focus();
+      hPointerId = e.pointerId;
+      hWrap.setPointerCapture(e.pointerId);
+      setSteerFromClientX(e.clientX);
+    });
+    hWrap.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== hPointerId) return;
+      setSteerFromClientX(e.clientX);
+    });
+    function releaseSteer(e) {
+      if (e.pointerId !== hPointerId) return;
+      hPointerId = null;
+      state.servo = 0;
+      updateSteerUI(0);
+      sendControl(true);
+    }
+    hWrap.addEventListener("pointerup", releaseSteer);
+    hWrap.addEventListener("pointercancel", releaseSteer);
+
+    hWrap.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+        e.preventDefault();
+        state.servo = Math.min(SERVO_MAX, state.servo + 1);
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+        e.preventDefault();
+        state.servo = Math.max(-SERVO_MAX, state.servo - 1);
+      } else if (e.key === "Home" || e.key === "0") {
+        e.preventDefault();
+        state.servo = 0;
+      } else {
+        return;
+      }
+      updateSteerUI(state.servo);
+      sendControl(true);
+    });
+
+    // Buttons
+    stopBtn.addEventListener("click", () => sendControl(true, true));
+
+    modeBtn.addEventListener("click", () => {
+      state.springMode = !state.springMode;
+      modeBtn.textContent = state.springMode ? "Mode: Spring" : "Mode: Cruise";
+      modeBtn.classList.toggle("active", state.springMode);
+      modeBtn.setAttribute("aria-pressed", String(state.springMode));
+      if (state.springMode && vPointerId === null) {
+        state.rpm = 0;
+        updateThrottleUI(0);
+        sendControl(true);
+      }
+    });
+
+    function syncLedButtons() {
+      const leftOn = state.turnSignal === 1;
+      const rightOn = state.turnSignal === 2;
+      const hazardOn = state.turnSignal === 3;
+      ledLeft.classList.toggle("active", leftOn);
+      ledLeft.setAttribute("aria-pressed", String(leftOn));
+      ledRight.classList.toggle("active", rightOn);
+      ledRight.setAttribute("aria-pressed", String(rightOn));
+      ledHazard.classList.toggle("active", hazardOn);
+      ledHazard.setAttribute("aria-pressed", String(hazardOn));
+      ledHead.classList.toggle("active", state.headlightsOn);
+      ledHead.setAttribute("aria-pressed", String(state.headlightsOn));
+    }
+
+    function toggleSignal(code) {
+      state.turnSignal = state.turnSignal === code ? 0 : code;
+      syncLedButtons();
+      sendLeds(state.turnSignal);
+    }
+
+    ledLeft.addEventListener("click", () => toggleSignal(1));
+    ledRight.addEventListener("click", () => toggleSignal(2));
+    ledHazard.addEventListener("click", () => toggleSignal(3));
+    ledHead.addEventListener("click", () => {
+      state.headlightsOn = !state.headlightsOn;
+      syncLedButtons();
+      sendLeds(state.headlightsOn ? 4 : 5);
+    });
+
+    // Desktop keyboard support (WASD / Space)
+    const keysDown = new Set();
+    function applyKeys() {
+      let rpm = 0;
+      let servo = 0;
+      if (keysDown.has("KeyW")) rpm += 200;
+      if (keysDown.has("KeyS")) rpm -= 200;
+      if (keysDown.has("KeyA")) servo -= 4;
+      if (keysDown.has("KeyD")) servo += 4;
+      state.rpm = rpm;
+      state.servo = servo;
+      updateThrottleUI(rpm);
+      updateSteerUI(servo);
+      sendControl(true);
+    }
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" && document.activeElement.tagName !== "BUTTON") {
+        e.preventDefault();
+        keysDown.clear();
+        sendControl(true, true);
+        return;
+      }
+      if (["KeyW", "KeyS", "KeyA", "KeyD"].includes(e.code)) {
+        if (!keysDown.has(e.code)) {
+          keysDown.add(e.code);
+          applyKeys();
+        }
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      if (keysDown.delete(e.code)) {
+        applyKeys();
+      }
+    });
+
+    // Heartbeat & status polling
+    setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const res = await fetch("/api/heartbeat", { method: "POST" });
+        if (res.ok) {
+          setConnectionState(true);
+          applyStatus(await res.json());
+        } else {
+          setConnectionState(false);
+        }
+      } catch {
+        setConnectionState(false);
+      }
+    }, 500);
+
+    // Stop car if browser tab is backgrounded or closed
+    function beaconStop() {
+      state.rpm = 0;
+      state.servo = 0;
+      updateThrottleUI(0);
+      updateSteerUI(0);
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon("/api/control", JSON.stringify({ stop: true }));
+      }
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) beaconStop();
+    });
+    window.addEventListener("pagehide", beaconStop);
+
+    updateThrottleUI(0);
+    updateSteerUI(0);
+    syncLedButtons();
+  </script>
+</body>
+</html>

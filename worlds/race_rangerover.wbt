@@ -1,0 +1,120 @@
+#VRML_SIM R2025a utf8
+
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackground.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackgroundLight.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/vehicles/protos/range_rover/RangeRoverSportSVR.proto"
+
+WorldInfo {
+  info [
+    "Race track mat with built-in RangeRoverSportSVR (closest built-in wheelbase/track ratio: 1.65)."
+    "Textured floor approach: exact visual match, flat physics."
+  ]
+  title "Race Mat (Range Rover SVR)"
+  ERP 0.6
+  basicTimeStep 10
+  lineScale 1
+  contactProperties [
+    ContactProperties {
+      material1 "MatSurface"
+      coulombFriction [
+        0.9
+      ]
+      softCFM 1e-05
+      bumpSound ""
+      rollSound ""
+      slideSound ""
+    }
+    ContactProperties {
+      material1 "MatSurface"
+      material2 "RangeRoverSportSVRWheels"
+      coulombFriction [
+        0.9
+      ]
+      softCFM 1e-05
+      bumpSound ""
+      rollSound ""
+      slideSound ""
+    }
+  ]
+}
+Viewpoint {
+  orientation 0.174108 0.001915 -0.984725 3.119936
+  position -4.83 6.52 4.5
+  near 0.5
+  follow "vehicle"
+  followType "Mounted Shot"
+  followSmoothness 0.25
+}
+TexturedBackground {
+}
+TexturedBackgroundLight {
+}
+DEF MAT_GROUND Solid {
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColorMap ImageTexture {
+          url [
+            "textures/race_track.png"
+          ]
+        }
+        roughness 0.9
+        metalness 0
+      }
+      geometry Plane {
+        size 60 50
+      }
+      castShadows FALSE
+    }
+  ]
+  name "race_mat"
+  contactMaterial "MatSurface"
+  boundingObject Pose {
+    translation 0 0 -0.5
+    children [
+      Box {
+        size 60 50 1
+      }
+    ]
+  }
+  locked TRUE
+}
+DEF WEBOTS_VEHICLE0 RangeRoverSportSVR {
+  hidden position_0_0 1.2611347885700965e-10
+  hidden position2_0_0 0.007598042746750405
+  hidden position_0_1 -1.319331122104419e-10
+  hidden position2_0_1 0.007598037065546026
+  hidden position_0_2 0.003786644520328863
+  hidden position_0_3 0.0037866388183167904
+  hidden linearVelocity_0 -2.3149592361248863e-07 -5.09180501382937e-09 -1.051614518534431e-06
+  hidden angularVelocity_0 1.501886761800306e-08 -6.828228818582938e-07 -2.166771091598459e-14
+  hidden rotation_1 -6.305673942850482e-11 -0.9999999999999999 -1.6598073523180694e-08 0.007598042746760709
+  hidden linearVelocity_1 -1.545924339223632e-07 -3.400306906709234e-09 -4.4174546214471956e-08
+  hidden angularVelocity_1 1.3893329201688151e-08 -6.316475280080749e-07 -2.857043349518757e-14
+  hidden rotation_2 -6.596655610522094e-11 0.9999999999999998 1.736402130729763e-08 0.007598037065556128
+  hidden linearVelocity_2 -1.545925030685525e-07 -3.4003147883605142e-09 -4.4174571988238795e-08
+  hidden angularVelocity_2 1.3893214614680528e-08 -6.31647569929289e-07 -1.2036195942456865e-14
+  hidden rotation_3 0 -1 0 0.0037866445203872346
+  hidden linearVelocity_3 -1.3822229447146464e-07 -3.040247603204532e-09 9.698947512193744e-10
+  hidden angularVelocity_3 1.3688142378214323e-08 -6.223178089595474e-07 -2.1190904692222602e-14
+  hidden rotation_4 0 0.9999999999999999 0 0.003786638818334554
+  hidden linearVelocity_4 -1.3822232425924684e-07 -3.040247285877015e-09 9.698703874923583e-10
+  hidden angularVelocity_4 1.3687994454441694e-08 -6.22317829186061e-07 -1.9679173177388178e-14
+  translation -13.333142366894041 6.328617476051127 0.30227786942981627
+  rotation -0.004561623070190529 -5.0160612015375615e-05 0.999989594485302 -3.119600230297341
+  engineSound ""
+  controller "my_driver"
+  sensorsSlotFront [
+    Camera {
+      translation -1.15 0 1.10
+      rotation 0 1 0 0.08
+      name "camera"
+      fieldOfView 1.65
+      width 960
+      height 540
+      projection "planar"
+      near 0.05
+      far 200
+    }
+  ]
+}

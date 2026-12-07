@@ -1,0 +1,262 @@
+#VRML_SIM R2025a utf8
+
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackground.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackgroundLight.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/vehicles/protos/range_rover/RangeRoverSportSVR.proto"
+EXTERNPROTO "../protos/TrafficLight30cm.proto"
+
+WorldInfo {
+  info [
+    "City mat with built-in RangeRoverSportSVR (closest built-in wheelbase/track ratio: 1.65)."
+    "Textured floor approach: exact visual match, flat physics."
+  ]
+  title "City Expanded (Range Rover SVR)"
+  ERP 0.6
+  basicTimeStep 10
+  lineScale 1
+  contactProperties [
+    ContactProperties {
+      material1 "MatSurface"
+      coulombFriction [
+        0.85
+      ]
+      softCFM 1e-05
+      bumpSound ""
+      rollSound ""
+      slideSound ""
+    }
+    ContactProperties {
+      material1 "MatSurface"
+      material2 "RangeRoverSportSVRWheels"
+      coulombFriction [
+        0.85
+      ]
+      softCFM 1e-05
+      bumpSound ""
+      rollSound ""
+      slideSound ""
+    }
+  ]
+}
+Viewpoint {
+  orientation -0.171528 0.171527 0.970132 1.601118
+  position -4.28151 -19.7233 4.5
+  near 0.5
+  follow "vehicle"
+  followType "Mounted Shot"
+  followSmoothness 0.25
+}
+TexturedBackground {
+}
+TexturedBackgroundLight {
+}
+DEF MAT_GROUND Solid {
+  translation -11.78125 0 0
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColorMap ImageTexture {
+          url [
+            "textures/city_expanded.png"
+          ]
+        }
+        roughness 0.9
+        metalness 0
+      }
+      geometry Plane {
+        size 92.4375 75
+      }
+      castShadows FALSE
+    }
+  ]
+  name "city_expanded"
+  contactMaterial "MatSurface"
+  boundingObject Pose {
+    translation 0 0 -0.5
+    children [
+      Box {
+        size 92.4375 75 1
+      }
+    ]
+  }
+  locked TRUE
+}
+DEF WEBOTS_VEHICLE0 RangeRoverSportSVR {
+  translation -4.28151 -11.2233 0.36
+  rotation 0 0 1 1.5708
+  engineSound ""
+  name "vehicle"
+  controller "my_driver"
+  sensorsSlotFront [
+    Camera {
+      translation -1.15 0 1.10
+      rotation 0 1 0 0.08
+      name "camera"
+      fieldOfView 1.65
+      width 960
+      height 540
+      projection "planar"
+      near 0.05
+      far 200
+    }
+  ]
+}
+DEF TRAFFIC_LIGHT_NS_SOUTH TrafficLight30cm {
+  translation -2.25 1.84 0
+  rotation 0 0 1 -1.5708
+  name "traffic_light_ns_south"
+}
+DEF TRAFFIC_LIGHT_NS_NORTH TrafficLight30cm {
+  translation -9.65 -5.58 0
+  rotation 0 0 1 1.5708
+  name "traffic_light_ns_north"
+}
+DEF TRAFFIC_LIGHT_EW_EAST TrafficLight30cm {
+  translation -9.65 1.85 0
+  name "traffic_light_ew_east"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+DEF TRAFFIC_LIGHT_EW_WEST TrafficLight30cm {
+  translation -2.15 -5.55 0
+  rotation 0 0 1 3.14159
+  name "traffic_light_ew_west"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+DEF TRAFFIC_LIGHT_2_NS_SOUTH TrafficLight30cm {
+  translation 14.07 1.85 0
+  rotation 0 0 1 -1.5708
+  name "traffic_light_2_ns_south"
+}
+DEF TRAFFIC_LIGHT_2_NS_NORTH TrafficLight30cm {
+  translation 6.68 -5.56 0
+  rotation 0 0 1 1.5708
+  name "traffic_light_2_ns_north"
+}
+DEF TRAFFIC_LIGHT_2_EW_EAST TrafficLight30cm {
+  translation 6.68 1.85 0
+  name "traffic_light_2_ew_east"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+DEF TRAFFIC_LIGHT_2_EW_WEST TrafficLight30cm {
+  translation 14.07 -5.56 0
+  rotation 0 0 1 3.14159
+  name "traffic_light_2_ew_west"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+
+# 3-Way T-Junction 1 (Top-Middle-Left: X in [-9.02, -2.87], Y in [12.95, 19.13])
+DEF TRAFFIC_LIGHT_T1_EW_EAST TrafficLight30cm {
+  translation -9.65 19.76 0
+  name "traffic_light_t1_ew_east"
+}
+DEF TRAFFIC_LIGHT_T1_EW_WEST TrafficLight30cm {
+  translation -2.25 12.32 0
+  rotation 0 0 1 3.14159
+  name "traffic_light_t1_ew_west"
+}
+DEF TRAFFIC_LIGHT_T1_NS_SOUTH TrafficLight30cm {
+  translation -2.25 19.76 0
+  rotation 0 0 1 -1.5708
+  name "traffic_light_t1_ns_south"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+# 3-Way T-Junction 2 (Top-Middle-Right: X in [7.31, 13.44], Y in [12.95, 19.13])
+DEF TRAFFIC_LIGHT_T2_EW_EAST TrafficLight30cm {
+  translation 6.68 19.76 0
+  name "traffic_light_t2_ew_east"
+}
+DEF TRAFFIC_LIGHT_T2_EW_WEST TrafficLight30cm {
+  translation 14.07 12.32 0
+  rotation 0 0 1 3.14159
+  name "traffic_light_t2_ew_west"
+}
+DEF TRAFFIC_LIGHT_T2_NS_SOUTH TrafficLight30cm {
+  translation 14.07 19.76 0
+  rotation 0 0 1 -1.5708
+  name "traffic_light_t2_ns_south"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+DEF TRAFFIC_LIGHT_T2_NS_NORTH TrafficLight30cm {
+  translation 6.68 12.32 0
+  rotation 0 0 1 1.5708
+  name "traffic_light_t2_ns_north"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+# 3-Way T-Junction 3 (Middle-Left: X in [-32.50, -26.35], Y in [-4.94, 1.21])
+DEF TRAFFIC_LIGHT_T3_NS_SOUTH TrafficLight30cm {
+  translation -25.72 1.85 0
+  rotation 0 0 1 -1.5708
+  name "traffic_light_t3_ns_south"
+}
+DEF TRAFFIC_LIGHT_T3_NS_NORTH TrafficLight30cm {
+  translation -33.13 -5.56 0
+  rotation 0 0 1 1.5708
+  name "traffic_light_t3_ns_north"
+}
+DEF TRAFFIC_LIGHT_T3_EW_EAST TrafficLight30cm {
+  translation -33.13 1.85 0
+  name "traffic_light_t3_ew_east"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+# 3-Way T-Junction 4 (Bottom-Middle: X in [-9.02, -2.87], Y in [-19.78, -13.61])
+DEF TRAFFIC_LIGHT_T4_EW_EAST TrafficLight30cm {
+  translation -9.65 -12.98 0
+  name "traffic_light_t4_ew_east"
+}
+DEF TRAFFIC_LIGHT_T4_EW_WEST TrafficLight30cm {
+  translation -2.25 -20.41 0
+  rotation 0 0 1 3.14159
+  name "traffic_light_t4_ew_west"
+}
+DEF TRAFFIC_LIGHT_T4_NS_NORTH TrafficLight30cm {
+  translation -9.65 -20.41 0
+  rotation 0 0 1 1.5708
+  name "traffic_light_t4_ns_north"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+DEF TRAFFIC_LIGHT_T4_NS_SOUTH TrafficLight30cm {
+  translation -2.25 -12.98 0
+  rotation 0 0 1 -1.5708
+  name "traffic_light_t4_ns_south"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}

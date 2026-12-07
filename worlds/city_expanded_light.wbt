@@ -1,0 +1,442 @@
+#VRML_SIM R2025a utf8
+
+EXTERNPROTO "../protos/TrafficLight30cm.proto"
+
+WorldInfo {
+  info [
+    "Ultra-lightweight ideal kinematic city track (zero ODE physics, zero slip)."
+    "Scaled 22cm x 20cm RC car proportions (wheelbase 1.79m, track 1.63m)."
+  ]
+  title "City Expanded (Ultra-Light Ideal)"
+  lineScale 1
+}
+Viewpoint {
+  orientation 0.19975869550763256 -0.19253570461837705 -0.960742663784738 4.635589446896615
+  position -5.977819152784321 -45.10078917557112 19.337793067199225
+  near 0.5
+}
+Background {
+  skyColor [
+    0.55 0.7 0.88
+  ]
+}
+DirectionalLight {
+  direction 0.2 0.3 -1
+  intensity 2.2
+}
+DEF MAT_GROUND Solid {
+  translation -11.78125 0 0
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColorMap ImageTexture {
+          url [
+            "textures/city_expanded.png"
+          ]
+        }
+        roughness 0.9
+        metalness 0
+      }
+      geometry Plane {
+        size 92.4375 75
+      }
+      castShadows FALSE
+    }
+  ]
+  name "city_expanded"
+  locked TRUE
+}
+DEF WEBOTS_VEHICLE0 Robot {
+  translation -4.281503182531331 -13.079299999987539 0
+  rotation 0 0 1 1.5708
+  children [
+    Pose {
+      translation 0.895 0 0.34
+      children [
+        Shape {
+          appearance PBRAppearance {
+            baseColor 0.12 0.14 0.18
+            roughness 0.6
+            metalness 0.2
+          }
+          geometry Box {
+            size 2.6 1.38 0.34
+          }
+          castShadows FALSE
+        }
+      ]
+    }
+    Pose {
+      translation 0.8 0 0.62
+      children [
+        Shape {
+          appearance PBRAppearance {
+            baseColor 0.05 0.32 0.75
+            roughness 0.25
+            metalness 0.2
+          }
+          geometry Box {
+            size 1.65 1.24 0.28
+          }
+          castShadows FALSE
+        }
+      ]
+    }
+    Pose {
+      translation 0.68 0 0.86
+      children [
+        Shape {
+          appearance PBRAppearance {
+            baseColor 0.15 0.18 0.22
+            roughness 0.15
+            metalness 0.1
+          }
+          geometry Box {
+            size 1.1 1.12 0.22
+          }
+          castShadows FALSE
+        }
+      ]
+    }
+    Pose {
+      translation 1.79 0.815 0.32
+      rotation 1 0 0 1.5708
+      children [
+        DEF RC_WHEEL Shape {
+          appearance PBRAppearance {
+            baseColor 0.08 0.08 0.08
+            roughness 0.85
+            metalness 0
+          }
+          geometry Cylinder {
+            height 0.22
+            radius 0.32
+            subdivision 24
+          }
+          castShadows FALSE
+        }
+      ]
+    }
+    Pose {
+      translation 1.79 -0.815 0.32
+      rotation 1 0 0 1.5708
+      children [
+        USE RC_WHEEL
+      ]
+    }
+    Pose {
+      translation 0 0.815 0.32
+      rotation 1 0 0 1.5708
+      children [
+        USE RC_WHEEL
+      ]
+    }
+    Pose {
+      translation 0 -0.815 0.32
+      rotation 1 0 0 1.5708
+      children [
+        USE RC_WHEEL
+      ]
+    }
+    LED {
+      translation 2.2 0 0.4
+      children [
+        Pose {
+          translation 0 0.45 0
+          children [
+            DEF HEAD_BULB Shape {
+              appearance PBRAppearance {
+                baseColor 0.85 0.9 1
+                roughness 0.2
+                metalness 0
+                emissiveColor 0.9 0.95 1
+              }
+              geometry Box {
+                size 0.04 0.28 0.1
+              }
+              castShadows FALSE
+            }
+          ]
+        }
+        Pose {
+          translation 0 -0.45 0
+          children [
+            USE HEAD_BULB
+          ]
+        }
+      ]
+      name "front_lights"
+      color [
+        0.9 0.95 1
+      ]
+    }
+    LED {
+      translation -0.41 0 0.42
+      children [
+        Pose {
+          translation 0 0.42 0
+          children [
+            DEF TAIL_BULB Shape {
+              appearance PBRAppearance {
+                baseColor 0.55 0.05 0.05
+                roughness 0.3
+                metalness 0
+                emissiveColor 1 0.05 0.05000000074505806
+              }
+              geometry Box {
+                size 0.04 0.24 0.1
+              }
+              castShadows FALSE
+            }
+          ]
+        }
+        Pose {
+          translation 0 -0.42 0
+          children [
+            USE TAIL_BULB
+          ]
+        }
+      ]
+      name "brake_lights"
+      color [
+        1 0.05 0.05
+      ]
+    }
+    LED {
+      translation 0.895 0.69 0.42
+      children [
+        Pose {
+          translation 1.3 -0.02 0
+          children [
+            DEF LEFT_IND_BULB Shape {
+              appearance PBRAppearance {
+                baseColor 0.55 0.3 0
+                roughness 0.3
+                metalness 0
+                emissiveIntensity 15
+              }
+              geometry Box {
+                size 0.08 0.16 0.1
+              }
+              castShadows FALSE
+            }
+          ]
+        }
+        Pose {
+          translation -1.3 -0.02 0
+          children [
+            USE LEFT_IND_BULB
+          ]
+        }
+      ]
+      name "left_indicator"
+      color [
+        1 0.55 0
+      ]
+    }
+    LED {
+      translation 0.895 -0.69 0.42
+      children [
+        Pose {
+          translation 1.3 0.02 0
+          children [
+            DEF RIGHT_IND_BULB Shape {
+              appearance PBRAppearance {
+                baseColor 0.55 0.3 0
+                roughness 0.3
+                metalness 0
+                emissiveIntensity 15
+              }
+              geometry Box {
+                size 0.08 0.16 0.1
+              }
+              castShadows FALSE
+            }
+          ]
+        }
+        Pose {
+          translation -1.3 0.02 0
+          children [
+            USE RIGHT_IND_BULB
+          ]
+        }
+      ]
+      name "right_indicator"
+      color [
+        1 0.55 0
+      ]
+    }
+    Camera {
+      translation -0.072864 0 1.96397
+      rotation 0 1 0 0.08
+      fieldOfView 1.65
+      width 640
+      height 360
+      near 0.05
+      far 200
+    }
+  ]
+  name "vehicle"
+  model "Ideal RC Car 22x20"
+  controller "ideal_driver"
+  supervisor TRUE
+}
+DEF TRAFFIC_LIGHT_NS_SOUTH TrafficLight30cm {
+  translation -2.25 1.84 0
+  rotation 0 0 1 -1.5708
+  name "traffic_light_ns_south"
+}
+DEF TRAFFIC_LIGHT_NS_NORTH TrafficLight30cm {
+  translation -9.65 -5.58 0
+  rotation 0 0 1 1.5708
+  name "traffic_light_ns_north"
+}
+DEF TRAFFIC_LIGHT_EW_EAST TrafficLight30cm {
+  translation -9.65 1.85 0
+  name "traffic_light_ew_east"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+DEF TRAFFIC_LIGHT_EW_WEST TrafficLight30cm {
+  translation -2.15 -5.55 0
+  rotation 0 0 1 3.14159
+  name "traffic_light_ew_west"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+DEF TRAFFIC_LIGHT_2_NS_SOUTH TrafficLight30cm {
+  translation 14.07 1.85 0
+  rotation 0 0 1 -1.5708
+  name "traffic_light_2_ns_south"
+}
+DEF TRAFFIC_LIGHT_2_NS_NORTH TrafficLight30cm {
+  translation 6.68 -5.56 0
+  rotation 0 0 1 1.5708
+  name "traffic_light_2_ns_north"
+}
+DEF TRAFFIC_LIGHT_2_EW_EAST TrafficLight30cm {
+  translation 6.68 1.85 0
+  name "traffic_light_2_ew_east"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+DEF TRAFFIC_LIGHT_2_EW_WEST TrafficLight30cm {
+  translation 14.07 -5.56 0
+  rotation 0 0 1 3.14159
+  name "traffic_light_2_ew_west"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+
+# 3-Way T-Junction 1 (Top-Middle-Left: X in [-9.02, -2.87], Y in [12.95, 19.13])
+DEF TRAFFIC_LIGHT_T1_EW_EAST TrafficLight30cm {
+  translation -9.65 19.76 0
+  name "traffic_light_t1_ew_east"
+}
+DEF TRAFFIC_LIGHT_T1_EW_WEST TrafficLight30cm {
+  translation -2.25 12.32 0
+  rotation 0 0 1 3.14159
+  name "traffic_light_t1_ew_west"
+}
+DEF TRAFFIC_LIGHT_T1_NS_SOUTH TrafficLight30cm {
+  translation -2.25 19.76 0
+  rotation 0 0 1 -1.5708
+  name "traffic_light_t1_ns_south"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+# 3-Way T-Junction 2 (Top-Middle-Right: X in [7.31, 13.44], Y in [12.95, 19.13])
+DEF TRAFFIC_LIGHT_T2_EW_EAST TrafficLight30cm {
+  translation 6.68 19.76 0
+  name "traffic_light_t2_ew_east"
+}
+DEF TRAFFIC_LIGHT_T2_EW_WEST TrafficLight30cm {
+  translation 14.07 12.32 0
+  rotation 0 0 1 3.14159
+  name "traffic_light_t2_ew_west"
+}
+DEF TRAFFIC_LIGHT_T2_NS_SOUTH TrafficLight30cm {
+  translation 14.07 19.76 0
+  rotation 0 0 1 -1.5708
+  name "traffic_light_t2_ns_south"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+DEF TRAFFIC_LIGHT_T2_NS_NORTH TrafficLight30cm {
+  translation 6.68 12.32 0
+  rotation 0 0 1 1.5708
+  name "traffic_light_t2_ns_north"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+# 3-Way T-Junction 3 (Middle-Left: X in [-32.50, -26.35], Y in [-4.94, 1.21])
+DEF TRAFFIC_LIGHT_T3_NS_SOUTH TrafficLight30cm {
+  translation -25.72 1.85 0
+  rotation 0 0 1 -1.5708
+  name "traffic_light_t3_ns_south"
+}
+DEF TRAFFIC_LIGHT_T3_NS_NORTH TrafficLight30cm {
+  translation -33.13 -5.56 0
+  rotation 0 0 1 1.5708
+  name "traffic_light_t3_ns_north"
+}
+DEF TRAFFIC_LIGHT_T3_EW_EAST TrafficLight30cm {
+  translation -33.13 1.85 0
+  name "traffic_light_t3_ew_east"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+# 3-Way T-Junction 4 (Bottom-Middle: X in [-9.02, -2.87], Y in [-19.78, -13.61])
+DEF TRAFFIC_LIGHT_T4_EW_EAST TrafficLight30cm {
+  translation -9.65 -12.98 0
+  name "traffic_light_t4_ew_east"
+}
+DEF TRAFFIC_LIGHT_T4_EW_WEST TrafficLight30cm {
+  translation -2.25 -20.41 0
+  rotation 0 0 1 3.14159
+  name "traffic_light_t4_ew_west"
+}
+DEF TRAFFIC_LIGHT_T4_NS_NORTH TrafficLight30cm {
+  translation -9.65 -20.41 0
+  rotation 0 0 1 1.5708
+  name "traffic_light_t4_ns_north"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}
+DEF TRAFFIC_LIGHT_T4_NS_SOUTH TrafficLight30cm {
+  translation -2.25 -12.98 0
+  rotation 0 0 1 -1.5708
+  name "traffic_light_t4_ns_south"
+  controllerArgs [
+    "30"
+    "30"
+    "30"
+  ]
+}

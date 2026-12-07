@@ -1,0 +1,240 @@
+#VRML_SIM R2025a utf8
+# Lightweight 30cm-scaled (2.50m in city mat world scale) curved overhead mast-arm traffic light
+# with overhead 3-lamp head + lower pole-mounted 3-lamp head and automatic Red/Green LEDs.
+
+PROTO TrafficLight30cm [
+  field SFVec3f    translation    0 0 0
+  field SFRotation rotation       0 0 1 0
+  field SFString   name           "traffic_light"
+  field SFString   controller     "traffic_light"
+  field MFString   controllerArgs [ "30" "30" "0" ]
+]
+{
+  Robot {
+    translation IS translation
+    rotation IS rotation
+    name IS name
+    controller IS controller
+    controllerArgs IS controllerArgs
+    children [
+      # Base plate
+      Pose {
+        translation 0 0 0.03
+        children [
+          Shape {
+            appearance PBRAppearance {
+              baseColor 0.10 0.10 0.12
+              roughness 0.8
+              metalness 0.2
+            }
+            geometry Cylinder {
+              height 0.06
+              radius 0.18
+              subdivision 12
+            }
+            castShadows FALSE
+          }
+        ]
+      }
+      # Vertical pole (0 to 1.65 m)
+      Pose {
+        translation 0 0 0.825
+        children [
+          Shape {
+            appearance DEF POLE_APP PBRAppearance {
+              baseColor 0.12 0.13 0.15
+              roughness 0.7
+              metalness 0.25
+            }
+            geometry Cylinder {
+              height 1.65
+              radius 0.06
+              subdivision 12
+            }
+            castShadows FALSE
+          }
+        ]
+      }
+      # Smooth 5-segment curved elbow (R = 0.95 m from y=0,z=1.65 to y=-0.95,z=2.60)
+      Pose {
+        translation 0 -0.0117 1.7986
+        rotation 1 0 0 0.1571
+        children [
+          DEF ELBOW_SEG Shape {
+            appearance USE POLE_APP
+            geometry Cylinder {
+              height 0.34
+              radius 0.055
+              subdivision 12
+            }
+            castShadows FALSE
+          }
+        ]
+      }
+      Pose {
+        translation 0 -0.1035 2.0813
+        rotation 1 0 0 0.4712
+        children [
+          USE ELBOW_SEG
+        ]
+      }
+      Pose {
+        translation 0 -0.2782 2.3218
+        rotation 1 0 0 0.7854
+        children [
+          USE ELBOW_SEG
+        ]
+      }
+      Pose {
+        translation 0 -0.5187 2.4965
+        rotation 1 0 0 1.0996
+        children [
+          USE ELBOW_SEG
+        ]
+      }
+      Pose {
+        translation 0 -0.8014 2.5883
+        rotation 1 0 0 1.4137
+        children [
+          USE ELBOW_SEG
+        ]
+      }
+      # Horizontal cantilever arm reaching out over lane center (y = -0.95 to -2.20, z = 2.60)
+      Pose {
+        translation 0 -1.575 2.60
+        rotation 1 0 0 1.5708
+        children [
+          Shape {
+            appearance USE POLE_APP
+            geometry Cylinder {
+              height 1.28
+              radius 0.045
+              subdivision 12
+            }
+            castShadows FALSE
+          }
+        ]
+      }
+      # Overhead 3-lamp housing (over lane center at y = -2.16, z = 2.50)
+      Pose {
+        translation 0 -2.16 2.50
+        children [
+          Shape {
+            appearance DEF HOUSING_APP PBRAppearance {
+              baseColor 0.07 0.08 0.09
+              roughness 0.75
+              metalness 0.15
+            }
+            geometry Box {
+              size 0.24 0.38 0.96
+            }
+            castShadows FALSE
+          }
+        ]
+      }
+      # Overhead visors (top/mid/bottom)
+      Pose {
+        translation 0.15 -2.16 2.91
+        children [
+          DEF OH_VISOR Shape {
+            appearance USE HOUSING_APP
+            geometry Box {
+              size 0.10 0.30 0.03
+            }
+            castShadows FALSE
+          }
+        ]
+      }
+      Pose {
+        translation 0.15 -2.16 2.61
+        children [
+          USE OH_VISOR
+        ]
+      }
+      Pose {
+        translation 0.15 -2.16 2.31
+        children [
+          USE OH_VISOR
+        ]
+      }
+      # Overhead unlit middle yellow lens
+      Pose {
+        translation 0.13 -2.16 2.50
+        rotation 0 1 0 1.5708
+        children [
+          Shape {
+            appearance PBRAppearance {
+              baseColor 0.22 0.16 0.03
+              roughness 0.3
+              metalness 0
+            }
+            geometry Cylinder {
+              height 0.04
+              radius 0.11
+              subdivision 16
+            }
+            castShadows FALSE
+          }
+        ]
+      }
+      # Synchronized Red LED (overhead lamp)
+      LED {
+        name "red_led"
+        color [
+          1 0.05 0.05
+        ]
+        children [
+          Pose {
+            translation 0.13 -2.16 2.80
+            rotation 0 1 0 1.5708
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor 0.20 0.03 0.03
+                  roughness 0.25
+                  metalness 0
+                  emissiveIntensity 25
+                }
+                geometry Cylinder {
+                  height 0.04
+                  radius 0.11
+                  subdivision 16
+                }
+                castShadows FALSE
+              }
+            ]
+          }
+        ]
+      }
+      # Synchronized Green LED (overhead lamp)
+      LED {
+        name "green_led"
+        color [
+          0.05 1 0.35
+        ]
+        children [
+          Pose {
+            translation 0.13 -2.16 2.20
+            rotation 0 1 0 1.5708
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor 0.03 0.20 0.06
+                  roughness 0.25
+                  metalness 0
+                  emissiveIntensity 25
+                }
+                geometry Cylinder {
+                  height 0.04
+                  radius 0.11
+                  subdivision 16
+                }
+                castShadows FALSE
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
