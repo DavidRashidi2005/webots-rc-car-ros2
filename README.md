@@ -12,7 +12,43 @@ Webots R2025a simulation suite for a `22 x 20 cm` Ackermann RC car with an IMX21
 
 ---
 
-## 2. Worlds
+## 2. Simulation Screenshots & Demo Videos
+
+Click any world screenshot below (or its video link) to view the recorded simulation run:
+
+| Expanded City — Ideal Light (`ideal_driver`) | Expanded City — Range Rover (`my_driver`) |
+|---|---|
+| [![Expanded City Light](assets/city_light.png)](assets/city_expanded_light.webm) | [![Expanded City Range Rover](assets/city_expanded_rangerover.png)](assets/city_expanded_rangerover.webm) |
+| Kinematic `22:20` RC model (`640x360` IMX219 inset) navigating extended city roads, intersections, crosswalks, 22 automatic traffic lights, and the lower-left dirt/soil path. **[Watch Demo (`city_expanded_light.webm`)](assets/city_expanded_light.webm)** | Full ODE vehicle-physics `RangeRoverSportSVR` (`960x540` IMX219 inset) driving through intersections with active 30 cm mast-arm traffic lights and realistic steering/suspension dynamics. **[Watch Demo (`city_expanded_rangerover.webm`)](assets/city_expanded_rangerover.webm)** |
+
+| Race Track — Ideal Light (`ideal_driver`) | Race Track — Range Rover (`my_driver`) |
+|---|---|
+| [![Race Track Light](assets/race_light.png)](assets/race_light.webm) | [![Race Track Range Rover](assets/race_rangerover.png)](assets/race_expanded_rangerover.webm) |
+| Zero-slip Ackermann lane-following testbed (`640x360` camera) on the `60 x 50 m` serpentine mat for rapid perception and Stanley/pure-pursuit tuning. **[Watch Demo (`race_light.webm`)](assets/race_light.webm)** | Realistic ODE-physics cornering and lane-keeping testbed (`960x540` camera) with `RangeRoverSportSVR` on the serpentine track. **[Watch Demo (`race_expanded_rangerover.webm`)](assets/race_expanded_rangerover.webm)** |
+
+### Mobile Web RC Controller (`web_controller`)
+
+<table>
+<tr>
+<td width="300" valign="top">
+<img src="assets/webapp.png" width="280" alt="Mobile Web RC Controller UI">
+</td>
+<td valign="top">
+
+Drive the simulated (or physical Jetson) RC car live from any smartphone on the same Wi-Fi network without installing an app:
+
+- **Top Status Telemetry:** Live WebSocket connection indicator along with real-time `RPM` (`/motor_cmd`) and `Servo` (`/servo`) readouts.
+- **Mode & Lighting Bar:** Toggle between **Spring** mode (auto-stops when you release the throttle thumb) and **Cruise** hold, plus Left Turn, Hazard, Right Turn, and Headlight toggles published to `/LEDs`.
+- **Motor State & Emergency STOP:** Instant brake-all **STOP** button sending `x` to `/motor_cmd` and centering steering (`0`), backed by a `1.5 s` disconnect/tab-switch watchdog failsafe.
+- **Multi-Touch Dual Sliders:** Drive and steer simultaneously using the vertical speed slider (`-500` to `+500` RPM) and horizontal 13-step Ackermann steering slider (`-6` to `+6`).
+
+</td>
+</tr>
+</table>
+
+---
+
+## 3. Worlds
 
 | World | Controller | Vehicle & Proportions | Map & Features |
 |---|---|---|---|
@@ -23,10 +59,21 @@ Webots R2025a simulation suite for a `22 x 20 cm` Ackermann RC car with an IMX21
 
 ---
 
-## 3. Project Structure
+## 4. Project Structure
 
 ```text
 automobile/
+├── assets/
+│   ├── city_expanded_light.webm
+│   ├── city_expanded_rangerover.png
+│   ├── city_expanded_rangerover.webm
+│   ├── city_light.png
+│   ├── race_expanded_rangerover.webm
+│   ├── race_light.png
+│   ├── race_light.webm
+│   ├── race_rangerover.png
+│   ├── social_preview.png
+│   └── webapp.png
 ├── worlds/
 │   ├── city_expanded_light.wbt
 │   ├── city_expanded_rangerover.wbt
@@ -53,7 +100,7 @@ automobile/
 
 ---
 
-## 4. Controllers & Protos
+## 5. Controllers & Protos
 
 - **`controllers/ideal_driver/ideal_driver.py`**: Zero-physics `Supervisor` controller using ideal Ackermann bicycle kinematics (`WHEELBASE = 1.79 m`, zero tire slip), synchronized chase `Viewpoint`, LEDs, ultrasonic safety stop, and ROS 2 bridge.
 - **`controllers/my_driver/my_driver.py`**: `vehicle.Driver` controller for ODE-physics worlds (`RangeRoverSportSVR`). See [`controllers/my_driver/README.md`](controllers/my_driver/README.md).
@@ -62,7 +109,7 @@ automobile/
 
 ---
 
-## 5. ROS 2 Topics & QoS (ESP32 v3 Parity)
+## 6. ROS 2 Topics & QoS (ESP32 v3 Parity)
 
 | Topic | Type | Direction (Sim) | QoS | Notes |
 |---|---|---|---|---|
@@ -75,7 +122,7 @@ automobile/
 
 ---
 
-## 6. Prerequisites & Quick Start
+## 7. Prerequisites & Quick Start
 
 - **Requirements:** Webots `R2025a`, ROS 2 (`Jazzy` or `Humble`), and `python3`.
 

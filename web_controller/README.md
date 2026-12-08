@@ -2,6 +2,11 @@
 
 A lightweight, zero-dependency web app to drive your Webots (or real Jetson) RC car from any phone on the same Wi-Fi network.
 
+<p align="center">
+  <img src="../assets/webapp.png" width="280" alt="Mobile Web RC Controller UI"><br>
+  <em>Multi-touch mobile interface: Spring/Cruise toggle, LED signals, emergency STOP, and live /motor_cmd + /servo sliders.</em>
+</p>
+
 ## Features
 - **Multi-touch sliders:** Vertical speed slider (`-500` to `+500` RPM → `/motor_cmd`) + horizontal steering slider (`-6` to `+6` → `/servo`).
 - **Spring / Cruise mode:** Defaults to auto-stop when you lift your thumb, with a toggle for Cruise hold.
