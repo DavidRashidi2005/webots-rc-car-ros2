@@ -12,19 +12,19 @@ Webots R2025a simulation suite for a `22 x 20 cm` Ackermann RC car with an IMX21
 
 ---
 
-## 2. Simulation Screenshots & Demo Videos
+## 2. Simulation Demos & Previews
 
-Click any world screenshot below (or its video link) to view the recorded simulation run:
+Animated `.webp` previews below auto-play directly in GitHub; click any preview (or the links below it) for the full-length `< 5 MB` `720p` `.mp4` video or full-resolution screenshot:
 
 | Expanded City — Ideal Light (`ideal_driver`) | Expanded City — Range Rover (`my_driver`) |
 |---|---|
-| [![Expanded City Light](assets/city_light.png)](assets/city_expanded_light.webm) | [![Expanded City Range Rover](assets/city_expanded_rangerover.png)](assets/city_expanded_rangerover.webm) |
-| Kinematic `22:20` RC model (`640x360` IMX219 inset) navigating extended city roads, intersections, crosswalks, 22 automatic traffic lights, and the lower-left dirt/soil path. **[Watch Demo (`city_expanded_light.webm`)](assets/city_expanded_light.webm)** | Full ODE vehicle-physics `RangeRoverSportSVR` (`960x540` IMX219 inset) driving through intersections with active 30 cm mast-arm traffic lights and realistic steering/suspension dynamics. **[Watch Demo (`city_expanded_rangerover.webm`)](assets/city_expanded_rangerover.webm)** |
+| [![Expanded City Light Preview](assets/city_expanded_light.webp)](assets/city_expanded_light.mp4) | [![Expanded City Range Rover Preview](assets/city_expanded_rangerover.webp)](assets/city_expanded_rangerover.mp4) |
+| Kinematic `22:20` RC model (`640x360` IMX219 inset) navigating extended city roads, intersections, crosswalks, 22 automatic traffic lights, and the lower-left dirt/soil path.<br>[Full Video (`city_expanded_light.mp4`)](assets/city_expanded_light.mp4) • [Screenshot (`city_light.png`)](assets/city_light.png) | Full ODE vehicle-physics `RangeRoverSportSVR` (`960x540` IMX219 inset) driving through intersections with active 30 cm mast-arm traffic lights and realistic steering/suspension dynamics.<br>[Full Video (`city_expanded_rangerover.mp4`)](assets/city_expanded_rangerover.mp4) • [Screenshot (`city_expanded_rangerover.png`)](assets/city_expanded_rangerover.png) |
 
 | Race Track — Ideal Light (`ideal_driver`) | Race Track — Range Rover (`my_driver`) |
 |---|---|
-| [![Race Track Light](assets/race_light.png)](assets/race_light.webm) | [![Race Track Range Rover](assets/race_rangerover.png)](assets/race_expanded_rangerover.webm) |
-| Zero-slip Ackermann lane-following testbed (`640x360` camera) on the `60 x 50 m` serpentine mat for rapid perception and Stanley/pure-pursuit tuning. **[Watch Demo (`race_light.webm`)](assets/race_light.webm)** | Realistic ODE-physics cornering and lane-keeping testbed (`960x540` camera) with `RangeRoverSportSVR` on the serpentine track. **[Watch Demo (`race_expanded_rangerover.webm`)](assets/race_expanded_rangerover.webm)** |
+| [![Race Track Light Preview](assets/race_light.webp)](assets/race_light.mp4) | [![Race Track Range Rover Preview](assets/race_expanded_rangerover.webp)](assets/race_expanded_rangerover.mp4) |
+| Zero-slip Ackermann lane-following testbed (`640x360` camera) on the `60 x 50 m` serpentine mat for rapid perception and Stanley/pure-pursuit tuning.<br>[Full Video (`race_light.mp4`)](assets/race_light.mp4) • [Screenshot (`race_light.png`)](assets/race_light.png) | Realistic ODE-physics cornering and lane-keeping testbed (`960x540` camera) with `RangeRoverSportSVR` on the serpentine track.<br>[Full Video (`race_expanded_rangerover.mp4`)](assets/race_expanded_rangerover.mp4) • [Screenshot (`race_rangerover.png`)](assets/race_rangerover.png) |
 
 ### Mobile Web RC Controller (`web_controller`)
 
@@ -64,13 +64,17 @@ Drive the simulated (or physical Jetson) RC car live from any smartphone on the 
 ```text
 automobile/
 ├── assets/
-│   ├── city_expanded_light.webm
+│   ├── city_expanded_light.mp4
+│   ├── city_expanded_light.webp
+│   ├── city_expanded_rangerover.mp4
 │   ├── city_expanded_rangerover.png
-│   ├── city_expanded_rangerover.webm
+│   ├── city_expanded_rangerover.webp
 │   ├── city_light.png
-│   ├── race_expanded_rangerover.webm
+│   ├── race_expanded_rangerover.mp4
+│   ├── race_expanded_rangerover.webp
+│   ├── race_light.mp4
 │   ├── race_light.png
-│   ├── race_light.webm
+│   ├── race_light.webp
 │   ├── race_rangerover.png
 │   ├── social_preview.png
 │   └── webapp.png
